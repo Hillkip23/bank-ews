@@ -1,4 +1,4 @@
-"""Bank early-warning monitor (private).
+﻿"""Bank early-warning monitor (private).
 
     streamlit run app/app.py
 
@@ -52,7 +52,7 @@ with tab_map:
                       xaxis=dict(title="Slow signals (capital, losses, bad loans, provisions)", range=[-0.3, 4.6], dtick=1),
                       yaxis=dict(title="Fast signals (liquidity, CBK funding, deposits)", range=[-0.3, 4.6], dtick=1),
                       plot_bgcolor="rgba(0,0,0,0)")
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, use_container_width=True)
     danger = live[live["zone"] == "Danger: both kinds"]["bank"].tolist()
     if danger:
         st.error("Both kinds of warning firing: " + ", ".join(danger))
@@ -77,22 +77,22 @@ with tab_bank:
         return f
 
     c1, c2 = st.columns(2)
-    c1.plotly_chart(line("total_to_trwa", "Total capital / risk-weighted assets", ews.CBK_MIN["total_to_trwa"]), width="stretch")
-    c2.plotly_chart(line("liquidity_ratio", "Liquidity ratio", ews.CBK_MIN["liquidity_ratio"]), width="stretch")
+    c1.plotly_chart(line("total_to_trwa", "Total capital / risk-weighted assets", ews.CBK_MIN["total_to_trwa"]), use_container_width=True)
+    c2.plotly_chart(line("liquidity_ratio", "Liquidity ratio", ews.CBK_MIN["liquidity_ratio"]), use_container_width=True)
     c3, c4 = st.columns(2)
-    c3.plotly_chart(line("npl_ratio", "Estimated NPL ratio"), width="stretch")
-    c4.plotly_chart(line("deposit_change_qoq", "Deposit change, quarter on quarter"), width="stretch")
+    c3.plotly_chart(line("npl_ratio", "Estimated NPL ratio"), use_container_width=True)
+    c4.plotly_chart(line("deposit_change_qoq", "Deposit change, quarter on quarter"), use_container_width=True)
     st.subheader("When each warning first appeared")
     ff = ews.first_fired(scored)
-    st.dataframe(ff[ff["bank"] == bank].drop(columns="bank").T.rename(columns=lambda c: "first quarter"), width="stretch")
+    st.dataframe(ff[ff["bank"] == bank].drop(columns="bank").T.rename(columns=lambda c: "first quarter"), use_container_width=True)
 
 # ---------- latest scores ----------
 with tab_table:
     cols = ["bank", "period", "zone", "slow_score", "fast_score", "tests_missing", "npl_ratio", "provision_cover",
             "total_to_trwa", "liquidity_ratio", "cbk_funding_pct", "deposit_change_qoq", "core_gap_to_5bn_m", "flags"]
-    st.dataframe(live[cols].round(1), width="stretch", hide_index=True)
+    st.dataframe(live[cols].round(1), use_container_width=True, hide_index=True)
     st.subheader("Not scored")
-    st.dataframe(notes[~notes["bank"].isin(live["bank"])], width="stretch", hide_index=True)
+    st.dataframe(notes[~notes["bank"].isin(live["bank"])], use_container_width=True, hide_index=True)
     st.download_button("Download latest scores (CSV)", live[cols].to_csv(index=False), "bank_ews_latest.csv")
 
 # ---------- data and method ----------
@@ -106,4 +106,5 @@ with tab_data:
         "- NPL ratio is estimated: gross loans = net loans + specific provisions + interest in suspense.\n"
         f"- Sector NPL reference: {ews.SECTOR_NPL:g}%. Update it in `src/ews.py` when CBK publishes a new figure.\n"
         "- Figures are bank-only, KSh '000, as printed in each statement. Some rows come from press reports; see the source column.")
-    st.dataframe(raw, width="stretch", hide_index=True)
+    st.dataframe(raw, use_container_width=True, hide_index=True)
+
