@@ -1,0 +1,3 @@
+bank,account_type,amount_kes,maturity_date,rate_pct
+KCB,Current account,25000000,,
+Equity,Fixed deposit,40000000,2027-02-28,10.5

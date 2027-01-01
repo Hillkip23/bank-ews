@@ -43,6 +43,9 @@ FAST_TESTS = {
 def load(path: Path = DATA) -> pd.DataFrame:
     df = pd.read_csv(path)
     df["period"] = df["period"].astype(str)
+    if "tier" not in df:
+        df["tier"] = "small/mid"
+    df["tier"] = df["tier"].fillna("small/mid")
     return df.sort_values(["bank", "period"]).reset_index(drop=True)
 
 
@@ -56,6 +59,10 @@ def add_ratios(df: pd.DataFrame) -> pd.DataFrame:
     d["gross_loans_est"] = gross_loans
     d["npl_ratio"] = 100 * d["gross_npl"] / gross_loans
     d["provision_cover"] = 100 * d["npl_provision"] / d["gross_npl"]
+    # Where a statement isn't loaded, fall back to ratios reported by the bank or an analyst report
+    for col, rep in (("npl_ratio", "npl_ratio_reported"), ("provision_cover", "npl_coverage_reported")):
+        if rep in d:
+            d[col] = d[col].fillna(pd.to_numeric(d[rep], errors="coerce"))
     net_npl = (d["gross_npl"] - d["interest_in_suspense"] - d["npl_provision"]).clip(lower=1)
     d["collateral_to_net_npl"] = 100 * d["collateral_value"] / net_npl
     d["cbk_funding_pct"] = 100 * d["due_cbk"] / d["deposits"]
@@ -89,6 +96,7 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     d["tests_missing"] = f.isna().sum(axis=1)
     d["flags"] = f.apply(lambda r: "; ".join({**SLOW_TESTS, **FAST_TESTS}[k] for k, v in r.items() if v is True), axis=1)
     d["zone"] = d.apply(_zone, axis=1)
+    d["data_basis"] = d["tests_missing"].map(lambda m: "full statement" if m <= 1 else ("partial" if m <= 4 else "ratios only"))
     return d
 
 

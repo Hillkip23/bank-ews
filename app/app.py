@@ -1,4 +1,4 @@
-﻿"""Bank early-warning monitor (private).
+"""Bank early-warning monitor (private).
 
     streamlit run app/app.py
 
@@ -14,6 +14,11 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import ews  # noqa: E402
+import exposure  # noqa: E402
+
+# Streamlit 1.50+ uses width="stretch"; older versions (e.g. on Python 3.8) use use_container_width=True
+_ver = tuple(int(x) for x in st.__version__.split(".")[:2])
+FULL = {"width": "stretch"} if _ver >= (1, 50) else {"use_container_width": True}
 
 st.set_page_config(page_title="Bank early-warning monitor", layout="wide")
 st.title("Bank early-warning monitor")
@@ -25,7 +30,7 @@ scored = ews.score(raw)
 live = ews.latest(scored)
 notes = ews.notes()
 
-tab_map, tab_bank, tab_table, tab_data = st.tabs(["Warning map", "Bank timeline", "Latest scores", "Data and method"])
+tab_map, tab_bank, tab_table, tab_exp, tab_data = st.tabs(["Warning map", "Bank timeline", "Latest scores", "Exposure review", "Data and method"])
 
 # ---------- warning map ----------
 with tab_map:
@@ -52,7 +57,7 @@ with tab_map:
                       xaxis=dict(title="Slow signals (capital, losses, bad loans, provisions)", range=[-0.3, 4.6], dtick=1),
                       yaxis=dict(title="Fast signals (liquidity, CBK funding, deposits)", range=[-0.3, 4.6], dtick=1),
                       plot_bgcolor="rgba(0,0,0,0)")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, **FULL)
     danger = live[live["zone"] == "Danger: both kinds"]["bank"].tolist()
     if danger:
         st.error("Both kinds of warning firing: " + ", ".join(danger))
@@ -77,23 +82,55 @@ with tab_bank:
         return f
 
     c1, c2 = st.columns(2)
-    c1.plotly_chart(line("total_to_trwa", "Total capital / risk-weighted assets", ews.CBK_MIN["total_to_trwa"]), use_container_width=True)
-    c2.plotly_chart(line("liquidity_ratio", "Liquidity ratio", ews.CBK_MIN["liquidity_ratio"]), use_container_width=True)
+    c1.plotly_chart(line("total_to_trwa", "Total capital / risk-weighted assets", ews.CBK_MIN["total_to_trwa"]), **FULL)
+    c2.plotly_chart(line("liquidity_ratio", "Liquidity ratio", ews.CBK_MIN["liquidity_ratio"]), **FULL)
     c3, c4 = st.columns(2)
-    c3.plotly_chart(line("npl_ratio", "Estimated NPL ratio"), use_container_width=True)
-    c4.plotly_chart(line("deposit_change_qoq", "Deposit change, quarter on quarter"), use_container_width=True)
+    c3.plotly_chart(line("npl_ratio", "Estimated NPL ratio"), **FULL)
+    c4.plotly_chart(line("deposit_change_qoq", "Deposit change, quarter on quarter"), **FULL)
     st.subheader("When each warning first appeared")
     ff = ews.first_fired(scored)
-    st.dataframe(ff[ff["bank"] == bank].drop(columns="bank").T.rename(columns=lambda c: "first quarter"), use_container_width=True)
+    st.dataframe(ff[ff["bank"] == bank].drop(columns="bank").T.rename(columns=lambda c: "first quarter"), **FULL)
 
 # ---------- latest scores ----------
 with tab_table:
     cols = ["bank", "period", "zone", "slow_score", "fast_score", "tests_missing", "npl_ratio", "provision_cover",
             "total_to_trwa", "liquidity_ratio", "cbk_funding_pct", "deposit_change_qoq", "core_gap_to_5bn_m", "flags"]
-    st.dataframe(live[cols].round(1), use_container_width=True, hide_index=True)
+    st.dataframe(live[cols].round(1), hide_index=True, **FULL)
     st.subheader("Not scored")
-    st.dataframe(notes[~notes["bank"].isin(live["bank"])], use_container_width=True, hide_index=True)
+    st.dataframe(notes[~notes["bank"].isin(live["bank"])], hide_index=True, **FULL)
     st.download_button("Download latest scores (CSV)", live[cols].to_csv(index=False), "bank_ews_latest.csv")
+
+# ---------- SACCO exposure review ----------
+with tab_exp:
+    st.markdown("Upload a SACCO's bank balances (columns: `bank, account_type, amount_kes, maturity_date, rate_pct`) "
+                "to produce a board memo. The template is in `templates/exposure_intake_template.csv`.")
+    c1, c2 = st.columns(2)
+    sacco = c1.text_input("SACCO name", "Example Sacco (fictional)")
+    asat = c2.text_input("Placements as at", "2026-12-31")
+    up = st.file_uploader("Intake CSV", type="csv")
+    use_sample = st.checkbox("Use the sample intake instead", value=up is None)
+    src = up if up is not None and not use_sample else (ews.ROOT / "samples" / "sample_sacco_intake.csv")
+    try:
+        intake = pd.read_csv(src)
+        missing = {"bank", "amount_kes"} - set(intake.columns)
+        if missing:
+            st.error("Missing column(s): " + ", ".join(sorted(missing)))
+        else:
+            for col in ("account_type", "maturity_date", "rate_pct"):
+                if col not in intake:
+                    intake[col] = None
+            accts, by_bank = exposure.review(intake)
+            for f in exposure.findings(accts, by_bank):
+                st.markdown("- " + f)
+            show = by_bank[["display_bank", "rating", "amount_kes", "share", "as_of", "reasons"]].copy()
+            show["amount_kes"] = (show["amount_kes"] / 1e6).round(1)
+            st.dataframe(show.rename(columns={"display_bank": "bank", "amount_kes": "KSh m", "share": "share %"}).round(1),
+                         hide_index=True, **FULL)
+            memo = exposure.memo_html(sacco, asat, accts, by_bank)
+            fname = "".join(ch if ch.isalnum() else "_" for ch in sacco).strip("_") + "_bank_exposure.html"
+            st.download_button("Download board memo (HTML, print to PDF)", memo, fname, mime="text/html")
+    except Exception as err:  # bad file
+        st.error(f"Could not read that file: {err}")
 
 # ---------- data and method ----------
 with tab_data:
@@ -106,5 +143,4 @@ with tab_data:
         "- NPL ratio is estimated: gross loans = net loans + specific provisions + interest in suspense.\n"
         f"- Sector NPL reference: {ews.SECTOR_NPL:g}%. Update it in `src/ews.py` when CBK publishes a new figure.\n"
         "- Figures are bank-only, KSh '000, as printed in each statement. Some rows come from press reports; see the source column.")
-    st.dataframe(raw, use_container_width=True, hide_index=True)
-
+    st.dataframe(raw, hide_index=True, **FULL)

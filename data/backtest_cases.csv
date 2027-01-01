@@ -1,0 +1,16 @@
+bank,period,outcome,failed_on,total_capital_rwa_pct,liquidity_pct,ytd_profit_kes000,npl_ratio_pct,sector_npl_pct,provision_cover_pct,cbk_borrowing_pct_deposits,deposits_kes000,source
+Imperial Bank,2014-12-31,failed,2015-10-13,15.3,44.2,,,5.6,,,54234728,Imperial Bank 2Q 2015 published statement (islamicmarkets.com transcription; column labels unclear - verify against original PDF); sector NPL CBK BSD Annual Report 2014
+Imperial Bank,2015-03-31,failed,2015-10-13,15.9,35.7,,,5.6,,,,Imperial Bank 2Q 2015 published statement (transcription; verify)
+Imperial Bank,2015-06-30,failed,2015-10-13,16.2,40.7,,,5.6,33.4,,58108616,Imperial Bank 2Q 2015 published statement (transcription; verify). Provision cover = specific provisions 589318 / gross NPL 1765494; period label unclear
+Chase Bank,2014-12-31,failed,2016-04-07,,,2300000,,5.6,,,,Press: profit Sh2.3bn in 2014 (Nation / The EastAfrican Apr 2016)
+Chase Bank,2015-12-31,failed,2016-04-07,,,-792600,,6.8,,,,Press: loss Sh792.6m as first published 31 Mar 2016 (Capital FM; restated loss reported as Sh686m-743m). NPLs Sh11bn but gross loans not found. Sector NPL 6.8% Dec 2015
+Dubai Bank,2015-06-30,failed,2015-08-14,,,,,5.6,,,,No published statement found. CBK press release 14 Aug 2015: daily cash reserve ratio breaches from 14 Jul 2015; capital and liquidity deficiencies
+CfC Stanbic Bank,2015-12-31,survived,,18.7,73.7,,,6.8,,,,CfC Stanbic Bank audited results 31 Dec 2015
+KCB Bank,2015-06-30,survived,,15.9,32.2,,,5.6,,,,KCB Group H1 2015 results release (bank ratios)
+Barclays Bank of Kenya,2015-06-30,survived,,,41.0,,3.5,5.6,,,,Barclays Kenya H1 2015 results release
+Credit Bank,2014-12-31,survived,,17.2,32.2,,,5.6,,,,Credit Bank audited statements 2014 and 2015
+Credit Bank,2015-12-31,survived,,14.9,16.5,,,6.8,,,,Credit Bank audited statements 2015
+ABC Bank,2014-12-31,survived,,17.23,30.6,,,5.6,,,,ABC Bank audited statements 31 Dec 2015 (column order assumed prior year then current; verify)
+ABC Bank,2015-12-31,survived,,16.5,21.4,,,6.8,,,,ABC Bank audited statements 31 Dec 2015 (column order assumed; verify). Did not fail within 12 months
+National Bank of Kenya,2015-12-31,survived,,14.0,30.7,,,6.8,,,,NBK audited statements 2016 (31-Dec-15 column)
+National Bank of Kenya,2016-12-31,survived,,11.9,29.7,,,9.3,,,,NBK audited statements 2016 (31-Dec-16 column); sector NPL 9.3% Dec 2016

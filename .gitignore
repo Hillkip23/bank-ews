@@ -1,5 +1,23 @@
-.venv/
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Client work: never commit
+reports/
+*.pdf
+intake_*.csv
+clients/
+
+# Secrets
+.env
 .streamlit/secrets.toml
+
+# OS and editors
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
