@@ -3,6 +3,8 @@
 Slow signals build over years (capital, losses, asset quality).
 Fast signals move in the last one or two quarters (liquidity, CBK funding, deposits).
 Each test scores 1 point; missing data scores 0 and is reported as missing.
+A "Clear" bank with many tests missing is labelled "Clear (limited data)" in zone_label,
+so a reader doesn't take a partly tested bank as fully clear.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ LIQ_NEAR_FLOOR = 25.0        # % liquidity, near the 20% minimum
 CBK_FUNDING_MAX = 5.0        # % of deposits owed to CBK
 DEPOSIT_DROP = -3.0          # % change in deposits, quarter on quarter
 LIQ_DROP = -5.0              # percentage-point fall in liquidity, quarter on quarter
+LIMITED_DATA_MISSING = 4     # "Clear" with this many tests missing (of 8) is "Clear (limited data)"
 
 SLOW_TESTS = {
     "capital_breach": "Total capital below 14.5% of risk-weighted assets",
@@ -96,6 +99,7 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     d["tests_missing"] = f.isna().sum(axis=1)
     d["flags"] = f.apply(lambda r: "; ".join({**SLOW_TESTS, **FAST_TESTS}[k] for k, v in r.items() if v is True), axis=1)
     d["zone"] = d.apply(_zone, axis=1)
+    d["zone_label"] = d.apply(_zone_label, axis=1)
     d["data_basis"] = d["tests_missing"].map(lambda m: "full statement" if m <= 1 else ("partial" if m <= 4 else "ratios only"))
     return d
 
@@ -110,12 +114,21 @@ def _zone(r) -> str:
     return "Clear"
 
 
+def _zone_label(r) -> str:
+    """Zone for display: flags a Clear result that rests on too few tests."""
+    if r["zone"] == "Clear" and r["tests_missing"] >= LIMITED_DATA_MISSING:
+        return "Clear (limited data)"
+    return r["zone"]
+
+
 def latest(scored: pd.DataFrame, exclude_status=("receivership", "resolved")) -> pd.DataFrame:
     """Most recent quarter per live bank (banks already failed or resolved are left out)."""
     n = notes()
     gone = set(n.loc[n["status"].isin(exclude_status), "bank"])
     live = scored[~scored["bank"].isin(gone)]
-    return live.sort_values("period").groupby("bank").tail(1).sort_values(["slow_score", "fast_score"], ascending=False)
+    return live.sort_values("period").groupby("bank").tail(1).sort_values(
+        ["slow_score", "fast_score", "tests_missing"], ascending=[False, False, True]
+    )
 
 
 def first_fired(scored: pd.DataFrame) -> pd.DataFrame:
@@ -132,5 +145,5 @@ def first_fired(scored: pd.DataFrame) -> pd.DataFrame:
 
 if __name__ == "__main__":
     s = score(load())
-    cols = ["bank", "period", "slow_score", "fast_score", "zone", "tests_missing", "flags"]
+    cols = ["bank", "period", "slow_score", "fast_score", "zone_label", "tests_missing", "flags"]
     print(latest(s)[cols].to_string(index=False))
