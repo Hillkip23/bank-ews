@@ -92,7 +92,9 @@ Ratings: **Hold** (no tests failed), **Watch** (funding signal only), **Reduce**
 ## Data notes
 
 - NPL ratio is estimated: gross loans = net loans + specific provisions + interest in suspense.
-- Most figures are as at June 2026 (DIB to September 2026). ABC's June and September 2026 rows are partly from press reports; see the `source` column.
+- **Latest data: September 2026** for 15 banks, from each bank's CBK-format statement (bank-only columns; the June 2026 column of the same statement fills the June row): KCB, Equity, Co-op, NCBA, Absa, Stanbic, Standard Chartered, I&M, DTB, Family, HF, Credit, M-Oriental, Middle East, Consolidated. DIB was already at September 2026. DTB's statement was a scanned image read by eye; its NPL lines and capital ratios were checked against the printed totals.
+- **Not yet updated, still June 2026:** Premier Bank, Bank of Africa and Habib Bank AG Zurich. Their September 2026 statements could not be downloaded (Premier's is listed on premierbank.ke/downloads; Bank of Africa's site showed only Q2 2026; Habib's lists "Financial Report Q3 2026" on habibbank.com/ke). Treat their ratings as three months old and update them before naming them in a memo.
+- ABC's June and September 2026 rows are partly from press reports; see the `source` column.
 - Not yet scored: UBA Kenya (press figures only), Development Bank of Kenya and Guardian Bank (statements not readable or not found). Access Bank's business was transferred to National Bank of Kenya in September 2026.
 - Back-test figures for Imperial Bank come from a text transcription of its June 2015 statement, and ABC's 2014-15 column order is assumed. Check both against the original PDFs.
 
