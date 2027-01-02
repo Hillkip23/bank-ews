@@ -32,6 +32,12 @@ Each test a bank fails scores 1 point. Missing data scores 0 (shown as `tests_mi
 
 Zones: **Danger** (slow 3+ and fast 2+), **Weak balance sheet** (slow 2+), **Watch: funding** (fast 1+), **Clear**.
 
+Two overrides:
+
+- **Capital breach → Danger**, whatever the scores: core capital below the legal minimum for that date (KSh 3bn from December 2025, 5bn from December 2026, then 6bn, 8bn and 10bn), or total capital below 10.5% of risk-weighted assets (4 points under the 14.5% minimum). Shown as "Danger: capital breach".
+- **Liquidity floor:** the two quarter-on-quarter tests (deposits down 3%+, liquidity down 5+ points) only count when liquidity is below 35%. A bank at 70% liquidity that drops to 62% is not a funding warning.
+- A Clear result with 4 or more of the 8 tests missing is shown as "Clear (limited data)".
+
 ABC Bank failed the capital test from December 2024, about two years before receivership. Its liquidity collapsed only in its last two quarters.
 
 ## Back-test: 2015-16 failures
@@ -41,7 +47,7 @@ ABC Bank failed the capital test from December 2024, about two years before rece
 | Bank | Failed | Last statement before failure | Result |
 |---|---|---|---|
 | Dubai Bank | 14 Aug 2015 | No published statement found | Not scorable |
-| Imperial Bank | 13 Oct 2015 | June 2015: capital 16.2%, liquidity 40.7% | **Missed.** Brief Watch in March 2015 (liquidity fell 8.5 points), Clear again by June |
+| Imperial Bank | 13 Oct 2015 | June 2015: capital 16.2%, liquidity 40.7% | **Missed.** Clear in every statement |
 | Chase Bank | 7 Apr 2016 | December 2015: loss of Sh793m | **Missed.** Only 1 of 8 tests had data; failed the loss test but one slow signal does not reach a zone |
 
 Banks that did not fail: 2 of 9 bank-periods flagged (ABC Bank and Credit Bank, December 2015, both Watch: funding on liquidity below 25%).
@@ -98,6 +104,7 @@ data/watchlist_notes.csv    status notes (receivership, resolved, backstop, no d
 data/backtest_cases.csv     2015-16 failed and surviving banks, with sources
 src/ews.py                  ratios, tests, scoring
 src/backtest.py             back-test of the rules
+src/merge_update.py         merges a file of new quarterly rows into bank_quarterly.csv
 app/app.py                  Streamlit dashboard (incl. exposure review tab)
 src/exposure.py             SACCO bank exposure memo
 templates/                  intake template for SACCOs

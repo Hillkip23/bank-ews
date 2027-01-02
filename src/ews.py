@@ -5,6 +5,15 @@ Fast signals move in the last one or two quarters (liquidity, CBK funding, depos
 Each test scores 1 point; missing data scores 0 and is reported as missing.
 A "Clear" bank with many tests missing is labelled "Clear (limited data)" in zone_label,
 so a reader doesn't take a partly tested bank as fully clear.
+
+Two overrides on top of the scores:
+- Capital breach: core capital below the legal minimum for that date, or total capital more
+  than 4 points under 14.5% of risk-weighted assets, puts a bank in Danger whatever it scores.
+  zone stays "Danger: both kinds" (so the dashboard and memo treat it as Danger) and
+  zone_label says "Danger: capital breach".
+- Liquidity floor: the two quarter-on-quarter tests (deposits falling, liquidity falling) only
+  count when liquidity is below 35%. A bank with liquidity well above the floor that drops a
+  few points is not a funding warning.
 """
 from __future__ import annotations
 
@@ -28,6 +37,28 @@ CBK_FUNDING_MAX = 5.0        # % of deposits owed to CBK
 DEPOSIT_DROP = -3.0          # % change in deposits, quarter on quarter
 LIQ_DROP = -5.0              # percentage-point fall in liquidity, quarter on quarter
 LIMITED_DATA_MISSING = 4     # "Clear" with this many tests missing (of 8) is "Clear (limited data)"
+CHANGE_TEST_LIQ_FLOOR = 35.0 # deposit-flight and liquidity-falling tests count only below this liquidity %
+CAPITAL_BREACH_GAP = 4.0     # total capital this many points under 14.5% is a breach (i.e. below 10.5%)
+
+# Minimum core capital in KSh '000, by quarter end (Business Laws (Amendment) Act 2024 schedule).
+# Periods are "YYYY-MM" strings; each entry applies from that quarter end onward.
+MIN_CORE_SCHEDULE = [
+    ("0000-00", 1_000_000),
+    ("2025-12", 3_000_000),
+    ("2026-12", 5_000_000),
+    ("2027-12", 6_000_000),
+    ("2028-12", 8_000_000),
+    ("2029-12", 10_000_000),
+]
+
+
+def min_core_capital(period: str) -> float:
+    """Legal minimum core capital (KSh '000) in force at a quarter end."""
+    out = MIN_CORE_SCHEDULE[0][1]
+    for start, amount in MIN_CORE_SCHEDULE:
+        if str(period)[:7] >= start:
+            out = amount
+    return out
 
 SLOW_TESTS = {
     "capital_breach": "Total capital below 14.5% of risk-weighted assets",
@@ -92,19 +123,39 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
     f["cbk_funding"] = _flag(d["cbk_funding_pct"], lambda s: s > CBK_FUNDING_MAX)
     f["deposit_flight"] = _flag(d["deposit_change_qoq"], lambda s: s < DEPOSIT_DROP)
     f["liquidity_falling"] = _flag(d["liquidity_change_qoq"], lambda s: s < LIQ_DROP)
+    # Liquidity floor: a change only counts as a warning when liquidity is below the floor
+    # (if liquidity itself isn't published, the change test stands as computed)
+    high_liq = d["liquidity_ratio"] >= CHANGE_TEST_LIQ_FLOOR
+    for col in ("deposit_flight", "liquidity_falling"):
+        f[col] = f[col].mask(high_liq & f[col].notna(), False)
     d = pd.concat([d, f], axis=1)
+    d["min_core_capital"] = d["period"].map(min_core_capital)
+    d["capital_breach_legal"] = (
+        (d["core_capital"] < d["min_core_capital"])
+        | (d["total_to_trwa"] < CBK_MIN["total_to_trwa"] - CAPITAL_BREACH_GAP)
+    ).fillna(False)
     slow, fast = list(SLOW_TESTS), list(FAST_TESTS)
     d["slow_score"] = f[slow].fillna(False).astype(bool).sum(axis=1)
     d["fast_score"] = f[fast].fillna(False).astype(bool).sum(axis=1)
     d["tests_missing"] = f.isna().sum(axis=1)
     d["flags"] = f.apply(lambda r: "; ".join({**SLOW_TESTS, **FAST_TESTS}[k] for k, v in r.items() if v is True), axis=1)
     d["zone"] = d.apply(_zone, axis=1)
+    d.loc[d["capital_breach_legal"], "flags"] = d.loc[d["capital_breach_legal"]].apply(
+        lambda r: "; ".join(x for x in [
+            f"Capital breach: core capital KSh {r['core_capital'] / 1e6:,.2f}bn vs legal minimum KSh {r['min_core_capital'] / 1e6:,.0f}bn"
+            if pd.notna(r["core_capital"]) and r["core_capital"] < r["min_core_capital"] else "",
+            f"Capital breach: total capital {r['total_to_trwa']:.1f}% of RWA"
+            if pd.notna(r["total_to_trwa"]) and r["total_to_trwa"] < CBK_MIN["total_to_trwa"] - CAPITAL_BREACH_GAP else "",
+            r["flags"],
+        ] if x), axis=1)
     d["zone_label"] = d.apply(_zone_label, axis=1)
     d["data_basis"] = d["tests_missing"].map(lambda m: "full statement" if m <= 1 else ("partial" if m <= 4 else "ratios only"))
     return d
 
 
 def _zone(r) -> str:
+    if r.get("capital_breach_legal", False):
+        return "Danger: both kinds"
     if r["slow_score"] >= 3 and r["fast_score"] >= 2:
         return "Danger: both kinds"
     if r["slow_score"] >= 2:
@@ -115,7 +166,9 @@ def _zone(r) -> str:
 
 
 def _zone_label(r) -> str:
-    """Zone for display: flags a Clear result that rests on too few tests."""
+    """Zone for display: names a capital breach, and flags a Clear result that rests on too few tests."""
+    if r.get("capital_breach_legal", False):
+        return "Danger: capital breach"
     if r["zone"] == "Clear" and r["tests_missing"] >= LIMITED_DATA_MISSING:
         return "Clear (limited data)"
     return r["zone"]

@@ -23,6 +23,8 @@ CBK_BORROW_MAX = 5.0        # % of deposits
 DEPOSIT_DROP = -3.0         # % change in the quarter
 LIQUIDITY_DROP = -5.0       # points in the quarter
 MAX_QUARTER_GAP_DAYS = 100  # change tests only between consecutive quarters
+CHANGE_TEST_LIQ_FLOOR = 35.0  # change tests count only when liquidity is below this (as in ews.py)
+CAPITAL_BREACH_TOTAL = 10.5   # total capital below this is a breach: Danger whatever else (as in ews.py)
 
 
 def _test(value, fails):
@@ -58,16 +60,20 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
             ),
             "cover": _test(r["provision_cover_pct"], lambda v: v < COVER_MIN),
         }
+        high_liq = pd.notna(r["liquidity_pct"]) and r["liquidity_pct"] >= CHANGE_TEST_LIQ_FLOOR
         fast = {
             "liquidity": _test(r["liquidity_pct"], lambda v: v < LIQUIDITY_MIN),
             "cbk_borrowing": _test(r["cbk_borrowing_pct_deposits"], lambda v: v > CBK_BORROW_MAX),
-            "deposit_drop": _test(dep_change[i], lambda v: v < DEPOSIT_DROP),
-            "liquidity_drop": _test(liq_change[i], lambda v: v < LIQUIDITY_DROP),
+            "deposit_drop": _test(dep_change[i], lambda v: v < DEPOSIT_DROP and not high_liq),
+            "liquidity_drop": _test(liq_change[i], lambda v: v < LIQUIDITY_DROP and not high_liq),
         }
+        breach = pd.notna(r["total_capital_rwa_pct"]) and r["total_capital_rwa_pct"] < CAPITAL_BREACH_TOTAL
         s = sum(v for v in slow.values() if v)
         f = sum(v for v in fast.values() if v)
         tested = sum(v is not None for v in list(slow.values()) + list(fast.values()))
-        if s >= 3 and f >= 2:
+        if breach:
+            zone = "Danger"
+        elif s >= 3 and f >= 2:
             zone = "Danger"
         elif s >= 2:
             zone = "Weak balance sheet"
