@@ -21,3 +21,5 @@ clients/
 Thumbs.db
 .vscode/
 .idea/
+
+*.backup.csv
